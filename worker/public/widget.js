@@ -70,7 +70,9 @@
     lastTypingSent: 0,
     rated: false,
     listeners: {},
-    turnstileToken: null
+    turnstileToken: null,
+    mood: 'listening',
+    moodTimer: null
   };
 
   function emit(name, data) {
@@ -113,6 +115,12 @@
   function safeUrl(u) {
     u = u.replace(/&amp;/g, '&');
     return /^(https?:|mailto:|tel:|\/)/i.test(u) ? esc(u) : '#';
+  }
+  // Asset URLs that start with a single "/" belong to the chatbot Worker, not the host page.
+  function assetUrl(u) {
+    u = String(u || '');
+    if (u.charAt(0) === '/' && u.charAt(1) !== '/') return BASE + u;
+    return u;
   }
   function inline(text) {
     return text
@@ -172,6 +180,15 @@
       '.launcher{position:fixed;bottom:20px;' + c.position + ':20px;height:56px;min-width:56px;padding:0 18px;border-radius:28px;border:0;background:var(--brand);color:#fff;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:var(--shadow);font-size:15px;font-weight:600;transition:transform .15s}' +
       '.launcher:hover{transform:translateY(-2px)}.launcher:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}' +
       '.launcher svg{width:24px;height:24px;flex:none}.launcher .lbl{white-space:nowrap}' +
+      '.launcher.av{width:68px;height:68px;min-width:68px;padding:0;border-radius:50%;background:#F5F4EF;border:3px solid var(--brand);overflow:visible;justify-content:center}' +
+      '.launcher.av img{width:100%;height:100%;border-radius:50%;display:block;object-fit:cover}' +
+      '.launcher.av .ico{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:var(--brand);border-radius:50%;color:#fff}' +
+      '.launcher.av .ico svg{width:26px;height:26px}' +
+      '.panel.open~.launcher.av .ico{display:flex}' +
+      '.nudge{position:fixed;bottom:36px;' + c.position + ':100px;background:var(--bg);color:var(--fg);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:14px;padding:9px 14px;font-size:14px;font-weight:600;white-space:nowrap;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}' +
+      '.nudge.show{opacity:1;transform:none}.panel.open~.nudge{display:none}' +
+      '.head .av{width:44px;height:44px;border-radius:50%;background:#F5F4EF;object-fit:cover;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.55)}' +
+      '@media (prefers-reduced-motion:reduce){.nudge{transition:none}}' +
       '.badge{position:absolute;top:-4px;' + (c.position === 'left' ? 'left' : 'right') + ':-4px;background:#ef4444;color:#fff;border-radius:10px;min-width:20px;height:20px;font-size:12px;display:flex;align-items:center;justify-content:center;padding:0 6px}' +
       '.panel{position:fixed;bottom:88px;' + c.position + ':20px;width:380px;max-width:calc(100vw - 24px);height:600px;max-height:calc(100vh - 110px);background:var(--bg);color:var(--fg);border-radius:18px;box-shadow:var(--shadow);display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translateY(12px) scale(.98);pointer-events:none;transition:opacity .18s,transform .18s;border:1px solid var(--line)}' +
       '.panel.open{opacity:1;transform:none;pointer-events:auto}' +
@@ -237,7 +254,8 @@
     wrap.innerHTML =
       '<div class="panel" role="dialog" aria-label="' + esc(c.botName) + '" aria-modal="false">' +
         '<div class="head">' +
-          (c.logoUrl ? '<img alt="" src="' + safeUrl(c.logoUrl) + '">' : '') +
+          (hasAvatar(c) ? '<img class="av" alt="" src="' + safeUrl(assetUrl(c.avatarMoods.listening)) + '">' :
+            (c.logoUrl ? '<img alt="" src="' + safeUrl(assetUrl(c.logoUrl)) + '">' : '')) +
           '<div class="t"><div class="n">' + esc(c.botName) + '</div><div class="s"><span class="dot"></span><span class="st"></span></div></div>' +
           '<button class="hbtn more" aria-label="Options">' + ICON_MORE + '</button>' +
           '<button class="hbtn close" aria-label="Close chat">' + ICON_CLOSE + '</button>' +
@@ -256,8 +274,12 @@
         '</div>' +
         (c.disclaimer ? '<div class="disc">' + esc(c.disclaimer) + '</div>' : '') +
       '</div>' +
-      '<button class="launcher" aria-label="' + esc(c.launcherText || 'Open chat') + '">' + ICON_CHAT +
-        (c.launcherText ? '<span class="lbl">' + esc(c.launcherText) + '</span>' : '') + '</button>';
+      (avatarLauncher(c)
+        ? '<button class="launcher av" aria-label="' + esc(c.launcherText || 'Open chat') + '">' +
+            '<img alt="" src="' + safeUrl(assetUrl(c.avatarMoods.listening)) + '"><span class="ico">' + ICON_CLOSE + '</span></button>' +
+          (c.launcherText ? '<div class="nudge" aria-hidden="true">' + esc(c.launcherText) + '</div>' : '')
+        : '<button class="launcher" aria-label="' + esc(c.launcherText || 'Open chat') + '">' + ICON_CHAT +
+            (c.launcherText ? '<span class="lbl">' + esc(c.launcherText) + '</span>' : '') + '</button>');
     root.appendChild(wrap);
     els.wrap = wrap;
     els.panel = wrap.querySelector('.panel');
@@ -269,6 +291,20 @@
     els.dot = wrap.querySelector('.dot');
     els.menu = wrap.querySelector('.menu');
     els.file = wrap.querySelector('.file');
+    els.avatar = wrap.querySelector('.head .av');
+    els.launcherAvatar = wrap.querySelector('.launcher.av img');
+    els.nudge = wrap.querySelector('.nudge');
+    if (els.nudge) {
+      var showNudge = function (on) { els.nudge.classList.toggle('show', on && !state.open); };
+      els.launcher.addEventListener('mouseenter', function () { showNudge(true); });
+      els.launcher.addEventListener('mouseleave', function () { showNudge(false); });
+      els.launcher.addEventListener('focus', function () { showNudge(true); });
+      els.launcher.addEventListener('blur', function () { showNudge(false); });
+      if (!load().nudged) {
+        setTimeout(function () { showNudge(true); save({ nudged: true }); }, 2500);
+        setTimeout(function () { showNudge(false); }, 9500);
+      }
+    }
     els.typing = document.createElement('div');
     els.typing.className = 'typing';
     els.typing.innerHTML = '<i></i><i></i><i></i>';
@@ -321,6 +357,62 @@
       els.status.textContent = online ? 'AI assistant · team online' : 'AI assistant';
     }
     els.dot.classList.toggle('off', !online && state.mode === 'human');
+    // Only move between resting moods here; a running reaction (thinking, talking…) keeps its face.
+    if (!state.moodTimer && /^(listening|onhold|sleeping)$/.test(state.mood) && state.mood !== restingMood()) {
+      setMood(restingMood());
+    }
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Animated avatar moods (settings.avatarMoods: mood name -> image URL)
+  // ---------------------------------------------------------------------------------------------
+  function hasAvatar(c) {
+    return !!(c && c.avatarMoods && c.avatarMoods.listening);
+  }
+  function avatarLauncher(c) {
+    return hasAvatar(c) && c.avatarLauncher !== false;
+  }
+  function restingMood() {
+    if (state.mode === 'human') return state.config && state.config.agentsOnline > 0 ? 'onhold' : 'sleeping';
+    return 'listening';
+  }
+  var preloaded = {};
+  function moodUrl(name) {
+    var moods = (state.config && state.config.avatarMoods) || {};
+    return moods[name] || moods[restingMood()] || moods.listening || '';
+  }
+  function preloadMoods(names) {
+    names.forEach(function (n) {
+      var u = moodUrl(n);
+      if (!u || preloaded[u]) return;
+      preloaded[u] = true;
+      var img = new Image();
+      img.src = assetUrl(u);
+    });
+  }
+  function paint(img, url) {
+    if (!img || !url) return;
+    var src = assetUrl(url);
+    if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+  }
+  // Show a mood. With ms, it is a reaction that falls back to the resting mood afterwards.
+  function setMood(name, ms) {
+    if (!state.config || !hasAvatar(state.config)) return;
+    clearTimeout(state.moodTimer);
+    state.moodTimer = null;
+    state.mood = name;
+    var url = moodUrl(name);
+    paint(els.avatar, url);
+    // The launcher is only seen while the panel is closed; there it rests, rings or sleeps.
+    if (!state.open || name === 'ringing') paint(els.launcherAvatar, url);
+    if (els.wrap) els.wrap.setAttribute('data-mood', name);
+    emit('mood', { mood: name });
+    if (ms) {
+      state.moodTimer = setTimeout(function () {
+        state.moodTimer = null;
+        setMood(restingMood());
+      }, ms);
+    }
   }
 
   function setBadge() {
@@ -410,6 +502,9 @@
       if (!state.open) {
         state.unread++;
         setBadge();
+        setMood('ringing', 8000);
+      } else if (m.role === 'agent' || m.role === 'bot') {
+        setMood('talking', 2500);
       }
     }
     emit('message', m);
@@ -439,6 +534,7 @@
   }
 
   function showError(text) {
+    setMood('oops', 4000);
     var el = document.createElement('div');
     el.className = 'err';
     el.textContent = text;
@@ -497,6 +593,7 @@
         .then(function () {
           state.rated = true;
           box.innerHTML = 'Thanks for your feedback!';
+          setMood(Number(n) >= 3 ? 'happy' : 'confused', 4000);
         })
         .catch(function (err) { showError(err.message); });
     });
@@ -614,8 +711,10 @@
         if (state.sending && data.message.role === 'bot') return;
         if (data.message.role === 'agent' && state.config) {
           state.config.agentsOnline = Math.max(1, state.config.agentsOnline || 0);
+          var wasBot = state.mode !== 'human';
           state.mode = 'human';
           updateStatus();
+          if (wasBot) setMood('transfer', 3000);
         }
         upsertMessage(data.message, true);
       } else if (data.type === 'typing' && data.role === 'agent') {
@@ -623,6 +722,7 @@
         clearTimeout(state.agentTypingTimer);
         state.agentTypingTimer = setTimeout(hideAgentTyping, 4000);
       } else if (data.type === 'status') {
+        if (data.mode === 'human' && state.mode !== 'human' && state.mood !== 'transfer') setMood('transfer', 3500);
         if (data.mode) state.mode = data.mode;
         if (data.status) {
           state.status = data.status;
@@ -704,6 +804,7 @@
     var pendingEl = renderMessage({ id: 'pending', role: 'visitor', content: text, attachments: attachments || [], meta: {} });
     els.body.insertBefore(pendingEl, els.typing);
     showTyping(true);
+    if (state.mode !== 'human') setMood('thinking');
     return ensureConversation().then(function () {
       if (els.typing.parentNode !== els.body) els.body.appendChild(els.typing);
       return fetch(BASE + '/v1/conversations/' + state.conversationId + '/messages', {
@@ -724,6 +825,7 @@
         },
         delta: function (d) {
           showTyping(false);
+          if (state.mood !== 'talking') setMood('talking');
           if (!state.streamingEl) startStreamingBubble();
           state.streamingText += d.text;
           state.streamingEl.querySelector('.b').innerHTML = md(state.streamingText);
@@ -731,6 +833,12 @@
         },
         status: function (s) {
           if (s.typing) showTyping(true);
+          if (s.mode && s.mode === 'human' && state.mode !== 'human') {
+            state.mode = s.mode;
+            updateStatus();
+            setMood('transfer', 3500);
+            return;
+          }
           if (s.mode) state.mode = s.mode;
           updateStatus();
         },
@@ -749,6 +857,7 @@
     }).finally(function () {
       state.sending = false;
       els.send.disabled = false;
+      if (state.mood === 'thinking' || state.mood === 'talking') setMood('talking', 1800);
       endStreamingBubble();
       showTyping(false);
       renderButtons();
@@ -783,6 +892,7 @@
       state.mode = 'human';
       (data.messages || []).forEach(function (m) { upsertMessage(m, false); });
       updateStatus();
+      if (state.mood !== 'transfer') setMood('transfer', 3500);
     }).catch(function (err) { showError(err.message); });
   }
 
@@ -801,6 +911,8 @@
     els.panel.classList.add('open');
     state.unread = 0;
     setBadge();
+    preloadMoods(['thinking', 'talking', 'transfer', 'oops']);
+    if (state.mood === 'ringing') setMood(restingMood());
     var ready;
     if (state.conversationId && state.token) ready = loadHistory();
     else if (state.config.collectEmailBeforeChat && !(load().pendingIdentity || {}).email) {
@@ -820,6 +932,7 @@
     state.open = false;
     els.panel.classList.remove('open');
     els.menu.classList.remove('show');
+    paint(els.launcherAvatar, moodUrl(restingMood()));
     emit('close', {});
   }
 
@@ -860,6 +973,7 @@
     identify: identify,
     sendMessage: function (text) { open(); return send(text); },
     reset: function () { reset(false); },
+    setMood: function (name, ms) { setMood(String(name), ms ? Number(ms) : 0); },
     on: function (name, fn) { (state.listeners[name] = state.listeners[name] || []).push(fn); }
   };
 

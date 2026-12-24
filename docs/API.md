@@ -113,6 +113,8 @@ Generic webhooks send JSON with header `X-AWebChatbot-Signature: sha256=<hex HMA
 | Key | Type | Default |
 | --- | --- | --- |
 | botName, greeting, placeholder, launcherText, logoUrl, disclaimer | string | sensible defaults |
+| avatarMoods | object | {} — animated avatar per mood: `listening` (resting, required to turn avatars on), `thinking`, `talking`, `transfer`, `onhold`, `sleeping`, `ringing`, `happy`, `confused`, `oops`. Each value is an https URL or a path on the Worker (e.g. `/avatars/cal/talking.gif`); anything else is dropped. Missing moods fall back to the resting one |
+| avatarLauncher | bool | true — with avatarMoods, the launcher is the round resting avatar; launcherText shows as a hover nudge |
 | brandColor | hex | `#4f46e5` |
 | position | right \| left | right |
 | theme | auto \| light \| dark | auto |

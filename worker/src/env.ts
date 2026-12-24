@@ -62,6 +62,19 @@ export interface FlowOption {
   next_step_id?: string;
 }
 
+/** Moods the widget can show when settings.avatarMoods supplies an image for them. */
+export type AvatarMood =
+  | 'listening'
+  | 'thinking'
+  | 'talking'
+  | 'transfer'
+  | 'onhold'
+  | 'sleeping'
+  | 'ringing'
+  | 'happy'
+  | 'confused'
+  | 'oops';
+
 export interface WorkspaceSettings {
   botName: string;
   brandColor: string;
@@ -71,6 +84,10 @@ export interface WorkspaceSettings {
   placeholder: string;
   launcherText: string;
   logoUrl: string;
+  /** Animated avatar per mood (absolute https URL, or a path on this Worker such as /avatars/cal/talking.gif). */
+  avatarMoods: Partial<Record<AvatarMood, string>>;
+  /** Show the resting avatar as the round launcher button instead of the text pill. */
+  avatarLauncher: boolean;
   persona: string;
   guardrails: string[];
   disclaimer: string;

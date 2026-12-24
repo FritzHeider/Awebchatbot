@@ -1,8 +1,35 @@
-import type { Env, ProviderName, Workspace, WorkspaceRow, WorkspaceSettings } from './env';
+import type { AvatarMood, Env, ProviderName, Workspace, WorkspaceRow, WorkspaceSettings } from './env';
 import { randomToken } from './auth';
 import { HttpError, newId, normalizeDomain, now, parseJson } from './util';
 
 export const PROVIDERS: ProviderName[] = ['anthropic', 'gemini', 'xai', 'openai', 'workers-ai'];
+
+export const AVATAR_MOODS: AvatarMood[] = [
+  'listening',
+  'thinking',
+  'talking',
+  'transfer',
+  'onhold',
+  'sleeping',
+  'ringing',
+  'happy',
+  'confused',
+  'oops',
+];
+
+/** Keeps known moods whose URL is https or a root-relative path on this Worker; drops everything else. */
+export function sanitizeAvatarMoods(value: unknown): Partial<Record<AvatarMood, string>> {
+  const out: Partial<Record<AvatarMood, string>> = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  for (const mood of AVATAR_MOODS) {
+    const url = (value as Record<string, unknown>)[mood];
+    if (typeof url !== 'string') continue;
+    const trimmed = url.trim();
+    if (trimmed.length > 500 || /[\s"'<>`]/.test(trimmed)) continue;
+    if (/^https:\/\/[^/]/i.test(trimmed) || /^\/(?!\/)/.test(trimmed)) out[mood] = trimmed;
+  }
+  return out;
+}
 
 export function defaultSettings(name: string): WorkspaceSettings {
   return {
@@ -14,6 +41,8 @@ export function defaultSettings(name: string): WorkspaceSettings {
     placeholder: 'Type your message…',
     launcherText: 'Chat with us',
     logoUrl: '',
+    avatarMoods: {},
+    avatarLauncher: true,
     persona: '',
     guardrails: [],
     disclaimer: '',
@@ -63,6 +92,7 @@ export function mergeSettings(base: WorkspaceSettings, patch: Partial<WorkspaceS
   if (!/^#[0-9a-fA-F]{3,8}$/.test(merged.brandColor)) merged.brandColor = base.brandColor;
   if (merged.position !== 'left' && merged.position !== 'right') merged.position = 'right';
   if (!['auto', 'light', 'dark'].includes(merged.theme)) merged.theme = 'auto';
+  merged.avatarMoods = sanitizeAvatarMoods(merged.avatarMoods);
   return merged;
 }
 
@@ -198,6 +228,8 @@ export function publicConfig(ws: Workspace) {
     placeholder: s.placeholder,
     launcherText: s.launcherText,
     logoUrl: s.logoUrl,
+    avatarMoods: s.avatarMoods,
+    avatarLauncher: s.avatarLauncher,
     disclaimer: s.disclaimer,
     quickReplies: s.quickReplies,
     handoffEnabled: s.handoffEnabled,

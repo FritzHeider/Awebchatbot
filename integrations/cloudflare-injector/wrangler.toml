@@ -38,3 +38,8 @@ vars = { WIDGET_SRC = "https://awebchatbot.blueloke.workers.dev/widget.js", WIDG
 name = "awebchatbot-injector-robomodal"
 routes = [{ pattern = "robomodal.com/*", zone_name = "robomodal.com" }, { pattern = "www.robomodal.com/*", zone_name = "robomodal.com" }]
 vars = { WIDGET_SRC = "https://awebchatbot.blueloke.workers.dev/widget.js", WIDGET_KEY = "pk_3dt3iltwynmqcjwl0siayk", EXCLUDE_PATHS = "/admin" }
+
+[env.callmodal]
+name = "awebchatbot-injector-callmodal"
+routes = [{ pattern = "callmodal.com/*", zone_name = "callmodal.com" }, { pattern = "www.callmodal.com/*", zone_name = "callmodal.com" }]
+vars = { WIDGET_SRC = "https://awebchatbot.blueloke.workers.dev/widget.js", WIDGET_KEY = "pk_REPLACE_WITH_YOUR_WIDGET_KEY", EXCLUDE_PATHS = "/admin" }

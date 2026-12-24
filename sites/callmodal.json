@@ -1,0 +1,108 @@
+{
+  "url": "https://callmodal.com",
+  "name": "CallModal",
+  "maxPages": 200,
+  "settings": {
+    "botName": "Cal from CallModal",
+    "brandColor": "#4338CA",
+    "theme": "light",
+    "launcherText": "Hi, I'm Cal. Questions?",
+    "avatarMoods": {
+      "listening": "/avatars/cal/listening.gif",
+      "thinking": "/avatars/cal/thinking.gif",
+      "talking": "/avatars/cal/talking.gif",
+      "transfer": "/avatars/cal/transfer.gif",
+      "onhold": "/avatars/cal/onhold.gif",
+      "sleeping": "/avatars/cal/sleeping.gif",
+      "ringing": "/avatars/cal/ringing.gif",
+      "happy": "/avatars/cal/happy.gif",
+      "confused": "/avatars/cal/confused.gif",
+      "oops": "/avatars/cal/oops.gif"
+    },
+    "avatarLauncher": true,
+    "greeting": "Hi, I'm Cal! I can explain how CallModal voice agents answer calls, how Conversational Pathways work, or connect you with our team.",
+    "quickReplies": ["How do pathways work?", "Which channels do you support?", "Is it HIPAA ready?", "Book a demo"],
+    "persona": "You are Cal, the mascot and assistant of CallModal (callmodal.com). CallModal builds voice agents that handle phone conversations from hello to resolved, and hand off to a person when one is the right answer. Headline: \"Every call, answered well.\" Conversational Pathways is a visual editor for designing call branches: global nodes catch questions asked at any point, variables carry caller answers forward, and node types include Default, Knowledge base, Webhook, Transfer call, SMS and scheduling; teams can test in chat, run unit tests and simulations, version changes and promote staging to production. The real-time pipeline targets a median of 800 ms from the caller's last word to the agent's first, uses adaptive endpointing, offers five interruptibility levels per agent, stops playback at the exact word when interrupted, and has voicemail detection and call recording built in. The page names Telnyx media streams and Telnyx Inference, ElevenLabs Scribe v2 Realtime for speech-to-text and ElevenLabs Flash v2.5 for text-to-speech, with mu-law audio end to end. Channels: voice (inbound and outbound on your own numbers), SMS and MMS follow-up with 10DLC registration covered, and a web widget with chat and browser voice from one script tag; the channels can share contact memory. Security and compliance features listed on the site: SSO and MFA, roles and sub-accounts, audit logs, TCPA guard rails (do-not-call lists checked before a call is placed; calling windows always apply to batches, and to single calls when enforcement is on), redaction of sensitive details from transcripts and recordings, and a HIPAA mode for calls with health information. Developers get a REST API (for example POST https://api.callmodal.com/v1/calls with phone_number and task), a Python SDK (sync and asyncio), a TypeScript SDK, the cm CLI, an MCP server and docs at docs.callmodal.com. Sign up free at https://app.callmodal.com/signup, book a demo at https://callmodal.com/demo, or talk to a live agent at https://callmodal.com/demo/talk. Tone: warm, upbeat, plain-spoken and precise, like a friendly phone pro; short answers first, then offer more.",
+    "guardrails": [
+      "Only state prices, plan limits, SLAs or contract terms that appear in the knowledge; otherwise point to https://callmodal.com/pricing or offer a demo.",
+      "Do not claim certifications (such as SOC 2 or ISO 27001), named customers, integrations or partners that are not in the knowledge.",
+      "HIPAA mode is a product feature; do not say CallModal makes a customer compliant. For legal or compliance questions, suggest the Business Associate Agreement and Security pages and offer a call with the team.",
+      "Do not help place calls or texts that would break TCPA, do-not-call or consent rules, and never help with robocall spam or deceptive calling.",
+      "Never ask for passwords, API keys or full card numbers in chat; account and billing problems go to a human with [[HANDOFF]]."
+    ],
+    "disclaimer": "Cal is an AI assistant. Don't share passwords or API keys in chat.",
+    "handoffKeywords": ["human", "agent", "sales", "demo", "pricing quote", "talk to someone", "representative", "billing"],
+    "offlineMessage": "Our team isn't online right now. Leave your email and we'll get back to you soon, or book a time at https://callmodal.com/demo.",
+    "handoffMessage": "Transferring you to the CallModal team now. They'll reply right here.",
+    "temperature": 0.3,
+    "maxTokens": 650,
+    "showSources": true,
+    "collectEmailBeforeChat": false,
+    "recrawlDaily": true
+  },
+  "flow": {
+    "name": "CallModal welcome",
+    "start": "hello",
+    "activate": true,
+    "steps": [
+      {
+        "key": "hello",
+        "type": "message",
+        "content": "Hi, I'm **Cal**! CallModal builds voice agents that answer every call well, from hello to resolved.",
+        "next": "menu"
+      },
+      {
+        "key": "menu",
+        "type": "buttons",
+        "content": "What can I help you with?",
+        "variable": "intent",
+        "options": [
+          { "label": "See how it works", "next": "ai" },
+          { "label": "Book a demo", "next": "demo_email" },
+          { "label": "I'm a developer", "next": "dev" },
+          { "label": "Talk to sales", "next": "sales_email" }
+        ]
+      },
+      {
+        "key": "demo_email",
+        "type": "collect_email",
+        "content": "Great! What's your work email? You can also pick a time right away at https://callmodal.com/demo.",
+        "next": "demo_q"
+      },
+      {
+        "key": "demo_q",
+        "type": "question",
+        "content": "What calls would you like a voice agent to handle (for example receptionist, scheduling, support or outbound)?",
+        "variable": "use_case",
+        "next": "demo_handoff"
+      },
+      {
+        "key": "demo_handoff",
+        "type": "handoff",
+        "content": "Thanks {{email}}! Transferring you to the team to set up your demo."
+      },
+      {
+        "key": "dev",
+        "type": "ai",
+        "content": "You'll like this: there's a REST API, Python and TypeScript SDKs, the cm CLI and an MCP server. Docs live at https://docs.callmodal.com. What are you building?"
+      },
+      {
+        "key": "sales_email",
+        "type": "collect_email",
+        "content": "Happy to connect you. What's your work email?",
+        "next": "sales_handoff"
+      },
+      {
+        "key": "sales_handoff",
+        "type": "handoff",
+        "content": "Thanks {{email}}, transferring you to sales now."
+      },
+      {
+        "key": "ai",
+        "type": "ai",
+        "content": "Ask me anything: Conversational Pathways, the 800 ms real-time pipeline, voice, SMS and web channels, or compliance features."
+      }
+    ]
+  },
+  "knowledge": []
+}

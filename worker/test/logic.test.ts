@@ -268,6 +268,26 @@ describe('workspace settings and origins', () => {
     expect(merged.guardrails).toEqual(['a']);
     expect(merged.maxTokens).toBe(100);
   });
+  it('keeps only known avatar moods with safe URLs', () => {
+    const merged = mergeSettings(defaultSettings('X'), {
+      avatarMoods: {
+        listening: '/avatars/cal/listening.gif',
+        talking: 'https://cdn.example.com/cal/talking.gif',
+        thinking: 'javascript:alert(1)',
+        oops: '//evil.com/x.gif',
+        happy: 'http://insecure.example.com/h.gif',
+        confused: '/a.gif" onerror="x',
+        dancing: '/avatars/cal/dancing.gif',
+      } as never,
+    });
+    expect(merged.avatarMoods).toEqual({
+      listening: '/avatars/cal/listening.gif',
+      talking: 'https://cdn.example.com/cal/talking.gif',
+    });
+    expect(merged.avatarLauncher).toBe(true);
+    expect(mergeSettings(defaultSettings('X'), { avatarMoods: ['x'] as never }).avatarMoods).toEqual({});
+    expect(mergeSettings(defaultSettings('X'), { avatarLauncher: false }).avatarLauncher).toBe(false);
+  });
 });
 
 describe('install code', () => {
