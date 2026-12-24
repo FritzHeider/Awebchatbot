@@ -42,4 +42,4 @@ vars = { WIDGET_SRC = "https://awebchatbot.blueloke.workers.dev/widget.js", WIDG
 [env.callmodal]
 name = "awebchatbot-injector-callmodal"
 routes = [{ pattern = "callmodal.com/*", zone_name = "callmodal.com" }, { pattern = "www.callmodal.com/*", zone_name = "callmodal.com" }]
-vars = { WIDGET_SRC = "https://awebchatbot.blueloke.workers.dev/widget.js", WIDGET_KEY = "pk_REPLACE_WITH_YOUR_WIDGET_KEY", EXCLUDE_PATHS = "/admin" }
+vars = { WIDGET_SRC = "https://awebchatbot.blueloke.workers.dev/widget.js", WIDGET_KEY = "pk_p8cse3bucgxce9dtmqhbhj", EXCLUDE_PATHS = "/admin" }
